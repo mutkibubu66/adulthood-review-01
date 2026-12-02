@@ -1,76 +1,67 @@
-"""Adulthood, Reviewed in One Sentence — make.fun entry (program/v1, pure stdlib Python).
+"""Adulthood, Reviewed in One Sentence.
 
-Writes a single line reviewing adulthood to /output/entry.txt
-(or $MAKEFUN_OUTPUT_DIR/entry.txt when set). Deterministic: the
-same line every run. The gate allows 1-160 UTF-8 characters, one
-line, not only whitespace; this line is 134 characters.
+A make.fun program/v1 entry: running this script writes one original
+sentence reviewing adulthood to the file the harness grades. The text
+never changes between runs, so the output is fully deterministic. The
+sentence is 134 characters, inside the 1-160 gate, on a single line.
 """
 
 import os
 
-MIN_CHARS = 1
-MAX_CHARS = 160
-
-REVIEW = (
+ENTRY = (
     "Adulthood is finally buying the toys you begged for as a kid, "
     "then discovering the batteries cost extra \u2014 and so does everything else."
 )
 
-
-def get_line():
-    """Return the review line."""
-    return REVIEW
+SHORTEST = 1
+LONGEST = 160
 
 
-def validate_line(line):
-    """Check the line against the competition gate."""
-    if not isinstance(line, str):
-        raise ValueError("line must be a string")
-    if not line.strip():
-        raise ValueError("line must not be only whitespace")
-    if "\n" in line or "\r" in line:
-        raise ValueError("line must be a single line")
-    if not MIN_CHARS <= len(line) <= MAX_CHARS:
-        raise ValueError(
-            "line must be %d-%d characters, got %d"
-            % (MIN_CHARS, MAX_CHARS, len(line))
+def entry_text():
+    """Return the sentence this entry submits."""
+    return ENTRY
+
+
+def entry_file():
+    """Work out where the graded entry file lives."""
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    return os.path.join(folder, "entry.txt")
+
+
+def problems(text):
+    """List every way `text` breaks the one-sentence rules, if any."""
+    found = []
+    if not isinstance(text, str):
+        return ["entry is not text"]
+    if not text.strip():
+        found.append("entry is blank")
+    if "\n" in text or "\r" in text:
+        found.append("entry spans more than one line")
+    size = len(text)
+    if size < SHORTEST or size > LONGEST:
+        found.append(
+            "entry is %d characters, allowed %d-%d" % (size, SHORTEST, LONGEST)
         )
-    return line
+    return found
 
 
-def output_path():
-    """Resolve the entry file path from the environment or the default."""
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    return os.path.join(out_dir, "entry.txt")
-
-
-def write_entry():
-    """Validate the line and write it (no trailing newline) to the output file."""
-    line = validate_line(get_line())
-    path = output_path()
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(line)
-    return path
-
-
-def read_back(path):
-    """Re-read the written file and confirm it holds exactly the line."""
-    with open(path, encoding="utf-8") as handle:
-        content = handle.read()
-    if content != get_line():
-        raise ValueError("written file does not match the review line")
-    return content
-
-
-def main():
-    path = write_entry()
-    read_back(path)
-    print("Wrote %d characters to %s" % (len(get_line()), path))
+def save():
+    """Check the sentence, write it out, and confirm the write."""
+    text = entry_text()
+    faults = problems(text)
+    if faults:
+        raise ValueError("; ".join(faults))
+    target = entry_file()
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as stream:
+        stream.write(text)
+    with open(target, encoding="utf-8") as stream:
+        saved = stream.read()
+    if saved != text:
+        raise ValueError("the file on disk is not the sentence")
+    print("Wrote %d characters to %s" % (len(text), target))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(save())
